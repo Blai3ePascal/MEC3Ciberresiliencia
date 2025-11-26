@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CISO Command Center - 1 Year Campaign</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --panel-bg: #1e293b;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            
+            --status-green: #10b981; 
+            --status-yellow: #f59e0b; 
+            --status-orange: #f97316; 
+            --status-red: #ef4444;    
+            
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.5);
+            --border: #334155;
+            --font-mono: 'Courier New', monospace;
+            --font-ui: 'Segoe UI', Roboto, sans-serif;
+        }
+
+        [data-theme="solarized"] {
+            --bg-dark: #fdf6e3; --panel-bg: #eee8d5; --text-main: #073642; --text-muted: #586e75; --border: #93a1a1; --accent: #268bd2;
+        }
+        
+        [data-theme="eclipse"] {
+            --bg-dark: #000000; --panel-bg: #111; --text-main: #e0e0e0; --text-muted: #888; --border: #333; --accent: #7c4dff;
+        }
+
+        * { box-sizing: border-box; }
+        body { margin: 0; background-color: var(--bg-dark); color: var(--text-main); font-family: var(--font-ui); height: 100vh; display: flex; flex-direction: column; overflow: hidden; transition: background 0.3s, color 0.3s; }
+
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 360px 1fr 300px;
+            grid-template-rows: 70px 1fr 250px;
+            height: 100%;
+            gap: 1px;
+            background-color: var(--border);
+        }
+
+        .panel { background-color: var(--panel-bg); padding: 15px; overflow: hidden; position: relative; }
+
+        .header-panel { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent); z-index: 10; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        
+        .brand { 
+            font-weight: bold; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; text-shadow: 0 0 10px var(--accent-glow); 
+            cursor: pointer; padding: 5px 10px; border-radius: 5px; transition: background 0.2s;
+        }
+        .brand:hover { background: rgba(255,255,255,0.05); }
+        .brand:hover i { transform: scale(1.1); color: var(--status-red); } 
+
+        .kpi-row { display: flex; gap: 25px; }
+        .kpi { text-align: center; }
+        .kpi-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; display: block; letter-spacing: 1px; }
+        .kpi-value { font-size: 1.4rem; font-weight: bold; font-family: var(--font-mono); }
+        .kpi-value.danger { color: var(--status-red); text-shadow: 0 0 8px rgba(239,68,68,0.6); }
+
+        .def-link {
+            text-decoration: underline;
+            text-decoration-style: dotted;
+            text-decoration-color: var(--accent);
+            cursor: help;
+            transition: color 0.2s;
+        }
+        .def-link:hover { color: var(--accent); }
+
+        .controls-panel { grid-row: 2 / 3; display: flex; flex-direction: column; gap: 15px; border-right: 1px solid var(--border); overflow-y: auto; box-shadow: 2px 0 10px rgba(0,0,0,0.2); }
+        .control-group { background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.05); }
+        .control-group h4 { margin: 0 0 10px 0; font-size: 0.85rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; display: flex; justify-content: space-between; }
+
+        .slider-container { margin-bottom: 10px; }
+        .slider { width: 100%; height: 6px; background: #333; border-radius: 3px; outline: none; -webkit-appearance: none; }
+        .slider::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--bg-dark); box-shadow: 0 0 10px var(--accent); transition: transform 0.1s; }
+        .slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
+        
+        .policy-info { font-size: 0.8rem; background: rgba(59, 130, 246, 0.08); padding: 10px; border-radius: 4px; border-left: 3px solid var(--accent); margin-top: 10px; line-height: 1.4; color: var(--text-muted); }
+        .policy-info strong { color: var(--text-main); }
+        
+        .btn-action, .btn-tool, .btn-invest {
+            background: rgba(59, 130, 246, 0.05); 
+            border: 1px solid var(--border); 
+            color: var(--text-main);
+            border-radius: 4px; 
+            cursor: pointer; 
+            transition: all 0.2s ease;
+            position: relative; 
+            overflow: hidden;
+        }
+
+        .btn-action:hover:not(:disabled), .btn-tool:hover:not(:disabled), .btn-invest:hover:not(:disabled) { 
+            background: var(--accent); 
+            color: #fff; 
+            border-color: var(--accent);
+            box-shadow: 0 0 12px var(--accent-glow);
+            transform: translateY(-1px);
+        }
+        
+        .btn-header {
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            display: inline-flex; align-items: center; gap: 8px;
+        }
+
+        .tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .btn-tool {
+            padding: 10px; text-align: left; height: 100%; display: flex; flex-direction: column; justify-content: center;
+        }
+        .btn-tool.active { 
+            background: rgba(59, 130, 246, 0.25); 
+            border-color: var(--accent); 
+            color: white; 
+            box-shadow: inset 0 0 10px var(--accent-glow); 
+        }
+        .btn-tool i { font-size: 1.2rem; margin-bottom: 5px; display: block; }
+        .tool-name { font-size: 0.8rem; font-weight: bold; display: block; }
+        .tool-cost { font-size: 0.7rem; font-family: var(--font-mono); position: absolute; top: 5px; right: 5px; opacity: 0.7; }
+        .tool-desc { font-size: 0.7rem; opacity: 0.7; margin-top: 2px; line-height: 1.1; }
+
+        .invest-grid { display: flex; flex-direction: column; gap: 8px; }
+        .btn-invest {
+            padding: 10px 12px; width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem;
+        }
+        .btn-invest:disabled { 
+            opacity: 1; 
+            border-color: var(--status-green); 
+            background: rgba(16, 185, 129, 0.05);
+            cursor: default;
+            color: var(--text-muted);
+        }
+        .btn-invest:disabled .invest-cost { display: none; } 
+        
+        .invest-left { display: flex; align-items: center; gap: 10px; text-align: left; }
+        .invest-left i { width: 20px; text-align: center; color: var(--accent); }
+        .btn-invest:hover .invest-left i { color: white; }
+        .invest-meta { font-size: 0.7rem; opacity: 0.6; display: block; margin-top: 2px; }
+        .invest-right { text-align: right; }
+        .invest-cost { font-weight: bold; color: var(--accent); }
+        .btn-invest:hover .invest-cost { color: white; }
+        .invest-opex { color: var(--status-orange); font-size: 0.7rem; }
+
+        .btn-next { 
+            background: var(--status-green); color: #000; font-weight: 800; border: none; 
+            padding: 15px; margin-top: auto; text-transform: uppercase; width: 100%; cursor: pointer; 
+            letter-spacing: 1px; border-radius: 4px; transition: all 0.2s;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+        }
+        .btn-next:hover { background: #34d399; box-shadow: 0 0 20px rgba(16, 185, 129, 0.6); transform: scale(1.02); }
+
+        .heatmap-panel { grid-row: 2 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at center, var(--panel-bg) 0%, var(--bg-dark) 120%); padding: 20px; }
+        
+        .grid-container {
+            display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(5, 1fr);
+            gap: 8px; width: 100%; height: 100%; max-width: 700px; max-height: 500px;
+        }
+
+        .node-cell {
+            background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 4px;
+            cursor: crosshair; position: relative; display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; color: rgba(255,255,255,0.2); transition: transform 0.1s;
+        }
+        .node-cell:hover { transform: scale(1.1); border-color: var(--text-main); z-index: 5; box-shadow: 0 0 15px rgba(0,0,0,0.5); }
+        
+        .node-green { border-color: var(--status-green); color: var(--status-green); background: rgba(16, 185, 129, 0.1); }
+        .node-yellow { border-color: var(--status-yellow); color: var(--status-yellow); background: rgba(245, 158, 11, 0.1); }
+        .node-orange { border-color: var(--status-orange); color: var(--status-orange); background: repeating-linear-gradient(45deg, rgba(249,115,22,0.1), rgba(249,115,22,0.1) 5px, rgba(249,115,22,0.2) 5px, rgba(249,115,22,0.2) 10px); }
+        .node-red { border-color: var(--status-red); color: white; background: rgba(239, 68, 68, 0.4); animation: pulseRed 1s infinite; }
+        .node-segmented { box-shadow: inset 0 0 0 2px var(--accent); } 
+        
+        .node-health-bar { position: absolute; bottom: 2px; left: 2px; right: 2px; height: 3px; background: rgba(0,0,0,0.5); border-radius: 2px; }
+        .node-health-fill { height: 100%; width: 100%; transition: width 0.3s; }
+
+        @keyframes pulseRed { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+
+        .events-panel { grid-row: 2 / 4; grid-column: 3 / 4; border-left: 1px solid var(--border); display: flex; flex-direction: column; }
+        .log-container { flex: 1; overflow-y: auto; font-family: var(--font-mono); font-size: 0.75rem; background: rgba(0,0,0,0.15); padding: 5px; }
+        .log-item { padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; gap: 8px; align-items: flex-start; }
+        .log-day { color: var(--text-muted); min-width: 35px; font-weight: bold; }
+        .log-msg { flex: 1; line-height: 1.3; }
+        .log-crit { color: var(--status-red); font-weight: bold; }
+        .log-warn { color: var(--status-yellow); }
+        .log-success { color: var(--status-green); }
+        .log-info { color: var(--accent); }
+        
+        .charts-panel { grid-column: 1 / 3; grid-row: 3 / 4; border-top: 1px solid var(--border); display: flex; padding: 10px; gap: 10px; }
+        .chart-wrapper { flex: 1; position: relative; height: 100%; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; display: none; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .modal { background: var(--panel-bg); border: 1px solid var(--accent); width: 650px; max-width: 95%; max-height: 90vh; border-radius: 8px; display: flex; flex-direction: column; box-shadow: 0 0 50px rgba(0,0,0,0.8); animation: slideUp 0.3s ease; }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        .modal-header { padding: 15px; background: rgba(0,0,0,0.3); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { margin: 0; color: var(--accent); font-size: 1.2rem; display: flex; align-items: center; gap: 10px; }
+        .modal-body { padding: 25px; overflow-y: auto; font-size: 0.95rem; line-height: 1.6; }
+        .modal-footer { padding: 15px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; background: rgba(0,0,0,0.3); }
+
+        .forecast-box { background: rgba(59, 130, 246, 0.05); border: 1px solid var(--accent); padding: 15px; border-radius: 6px; margin-top: 20px; }
+        .forecast-item { margin-bottom: 8px; display: flex; align-items: flex-start; gap: 10px; }
+        .forecast-icon { color: var(--status-orange); margin-top: 3px; }
+        .forecast-tip { font-size: 0.85rem; color: var(--text-muted); margin-top: 2px; font-style: italic; }
+
+        @media (max-width: 900px) {
+            .dashboard-container { grid-template-columns: 1fr; grid-template-rows: auto; display: block; overflow-y: auto; }
+            .heatmap-panel { height: 400px; }
+            .charts-panel { height: 250px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-container">
+    
+    <div class="panel header-panel">
+        <div class="brand" onclick="requestReset()" title="Clic para Reiniciar Campaña">
+            <i class="fa-solid fa-shield-halved fa-lg"></i>
+            <div>
+                <div class="def-link" onclick="event.stopPropagation(); showDef('CISO')" style="font-size:0.7em; color:var(--text-muted); line-height:1;">CISO COMMAND CENTER</div>
+                <span class="def-link" onclick="event.stopPropagation(); showDef('Campaign')" style="font-size:0.9em;">1 YEAR CAMPAIGN</span>
+            </div>
+        </div>
+        <div class="kpi-row">
+            <div class="kpi">
+                <span class="kpi-label def-link" onclick="showDef('Asset')">SALUD</span>
+                <span class="kpi-value" id="kpi-health">100%</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label def-link" onclick="showDef('SLA')">SLA</span>
+                <span class="kpi-value" id="kpi-sla">99.9%</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label def-link" onclick="showDef('Budget')">PRESUPUESTO</span>
+                <span class="kpi-value" id="kpi-budget">120k</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">DÍA</span>
+                <span class="kpi-value" id="kpi-day">1/365</span>
+            </div>
+        </div>
+        <div style="display:flex; gap:10px; margin-right:15px;">
+            <button class="btn-action btn-header" onclick="toggleTheme()" title="Cambiar Tema">
+                <i class="fa-solid fa-circle-half-stroke"></i> TEMA
+            </button>
+            <button class="btn-action btn-header" onclick="showGlossary()" title="Ayuda">
+                <i class="fa-solid fa-circle-question"></i> AYUDA
+            </button>
+        </div>
+    </div>
+
+    <div class="panel controls-panel">
+        <div class="control-group">
+            <h4><span class="def-link" onclick="showDef('Postura')">1. Postura de Seguridad</span></h4>
+            <div class="slider-container">
+                <input type="range" min="0" max="100" value="50" class="slider" id="policy-slider" oninput="updatePolicyLabel()">
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.75rem; font-weight:bold; margin-bottom:5px;">
+                <span class="def-link" onclick="showDef('GOMA')" style="color:var(--status-yellow)">GOMA (Flexible)</span>
+                <span class="def-link" onclick="showDef('TIZA')" style="color:var(--text-main)">TIZA (Rígido)</span>
+            </div>
+            
+            <div id="policy-explanation" class="policy-info">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <h4>2. Cinturón de Herramientas</h4>
+            <p style="font-size:0.75rem; color:var(--text-muted); margin-top:-5px; margin-bottom:10px;">Selecciona una herramienta y haz clic en el mapa:</p>
+            <div class="tools-grid">
+                <button class="btn-tool" id="tool-patch" onclick="selectTool('patch')">
+                    <span class="tool-cost">100</span>
+                    <i class="fa-solid fa-bandage" style="color:var(--status-green)"></i>
+                    <span class="tool-name def-link" onclick="event.stopPropagation(); showDef('Patch')">Parchear</span>
+                    <span class="tool-desc">Cura degradación</span>
+                </button>
+
+                <button class="btn-tool" id="tool-refresh" onclick="selectTool('refresh')">
+                    <span class="tool-cost">1000</span>
+                    <i class="fa-solid fa-rotate" style="color:var(--status-orange)"></i>
+                    <span class="tool-name def-link" onclick="event.stopPropagation(); showDef('Refresh')">Renovar</span>
+                    <span class="tool-desc">Arregla Legacy</span>
+                </button>
+
+                <button class="btn-tool" id="tool-segment" onclick="selectTool('segment')">
+                    <span class="tool-cost">300</span>
+                    <i class="fa-solid fa-network-wired" style="color:var(--accent)"></i>
+                    <span class="tool-name def-link" onclick="event.stopPropagation(); showDef('Segment')">Segmentar</span>
+                    <span class="tool-desc">Contiene Virus</span>
+                </button>
+
+                <button class="btn-tool" id="tool-reboot" onclick="selectTool('reboot')">
+                    <span class="tool-cost">200</span>
+                    <i class="fa-solid fa-power-off" style="color:var(--status-red)"></i>
+                    <span class="tool-name def-link" onclick="event.stopPropagation(); showDef('Reboot')">Reiniciar</span>
+                    <span class="tool-desc">Revive nodo</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <h4 title="Coste Inicial + Coste Mensual de Mantenimiento">3. Inversiones Globales (<span class="def-link" onclick="showDef('OpEx')">OpEx</span>)</h4>
+            <div class="invest-grid">
+                <button class="btn-invest" onclick="buyUpgrade('redundancy')" id="btn-redundancy">
+                    <div class="invest-left">
+                        <i class="fa-solid fa-clone"></i>
+                        <div>
+                            <strong class="def-link" onclick="event.stopPropagation(); showDef('Redundancia')">Redundancia HA</strong>
+                            <span class="invest-meta">Evita fallos Físicos</span>
+                        </div>
+                    </div>
+                    <div class="invest-right">
+                        <div class="invest-cost">15k</div>
+                        <div class="invest-opex">+2k/mes</div>
+                    </div>
+                </button>
+                
+                <button class="btn-invest" onclick="buyUpgrade('backup')" id="btn-backup">
+                    <div class="invest-left">
+                        <i class="fa-solid fa-tape"></i>
+                        <div>
+                            <strong class="def-link" onclick="event.stopPropagation(); showDef('Backup')">Backup Continuo</strong>
+                            <span class="invest-meta">Recuperación Instantánea</span>
+                        </div>
+                    </div>
+                    <div class="invest-right">
+                        <div class="invest-cost">8k</div>
+                        <div class="invest-opex">+1k/mes</div>
+                    </div>
+                </button>
+                
+                <button class="btn-invest" onclick="buyUpgrade('intel')" id="btn-intel">
+                    <div class="invest-left">
+                        <i class="fa-solid fa-eye"></i>
+                        <div>
+                            <strong class="def-link" onclick="event.stopPropagation(); showDef('Intel')">Threat Intel</strong>
+                            <span class="invest-meta">Reduce caos aleatorio</span>
+                        </div>
+                    </div>
+                    <div class="invest-right">
+                        <div class="invest-cost">5k</div>
+                        <div class="invest-opex">+1k/mes</div>
+                    </div>
+                </button>
+                
+                <button class="btn-invest" onclick="buyUpgrade('training')" id="btn-training">
+                    <div class="invest-left">
+                        <i class="fa-solid fa-chalkboard-user"></i>
+                        <div>
+                            <strong class="def-link" onclick="event.stopPropagation(); showDef('Training')">Formación</strong>
+                            <span class="invest-meta">Frena Phishing/Virus</span>
+                        </div>
+                    </div>
+                    <div class="invest-right">
+                        <div class="invest-cost">3k</div>
+                        <div class="invest-opex">+500/mes</div>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <button class="btn-next" onclick="nextTurn()">
+            <i class="fa-solid fa-play"></i> <span class="def-link" onclick="event.stopPropagation(); showDef('Turno')">FINALIZAR DÍA</span>
+        </button>
+    </div>
+
+    <div class="panel heatmap-panel">
+        <div style="margin-bottom:10px; font-size:0.8rem; color:var(--text-muted); display:flex; gap:15px; flex-wrap:wrap; justify-content:center;">
+            <span class="def-link" onclick="showDef('Sano')"><i class="fa-solid fa-square" style="color:var(--status-green)"></i> Sano</span>
+            <span class="def-link" onclick="showDef('Degradado')"><i class="fa-solid fa-square" style="color:var(--status-yellow)"></i> Degradado</span>
+            <span class="def-link" onclick="showDef('Legacy')"><i class="fa-solid fa-square" style="color:var(--status-orange)"></i> Legacy</span>
+            <span class="def-link" onclick="showDef('Caido')"><i class="fa-solid fa-square" style="color:var(--status-red)"></i> Caído</span>
+            <span class="def-link" onclick="showDef('Segmentado')"><i class="fa-regular fa-square" style="border:1px solid var(--accent)"></i> Segmentado</span>
+        </div>
+        <div class="grid-container" id="grid-container">
+        </div>
+    </div>
+
+    <div class="panel charts-panel">
+        <div class="chart-wrapper"><canvas id="trafficChart"></canvas></div>
+        <div class="chart-wrapper"><canvas id="entropyChart"></canvas></div>
+    </div>
+
+    <div class="panel events-panel">
+        <h4 style="margin:0; padding:10px; background:rgba(0,0,0,0.2); border-bottom:1px solid var(--border); font-size:0.85rem; display:flex; justify-content:space-between; align-items:center;">
+            <span><span class="def-link" onclick="showDef('Logs')">BITÁCORA DIARIA</span> Y ALERTAS</span>
+            <i class="fa-solid fa-file-lines" style="opacity:0.5"></i>
+        </h4>
+        <div class="log-container" id="log-container"></div>
+    </div>
+
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+    <div class="modal" id="modal-box">
+        <div class="modal-header">
+            <h2 id="modal-title">Título</h2>
+            <button class="btn-action" style="width:auto; padding:5px 10px;" onclick="closeModal()">X</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+        <div class="modal-footer" id="modal-footer"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const GLOSSARY = {
+        "CISO": "Chief Information Security Officer. Responsable máximo de la seguridad de la información en una organización.",
+        "Command Center": "“Centro de mando”: pantalla o sala desde donde se coordina y se ve todo lo que pasa.",
+        "Campaign": "Campaña de 1 año: periodo de juego/gestión en el que tienes que mantener la infraestructura funcionando.",
+        "KPI": "Key Performance Indicator. Indicador clave para medir cómo de bien va algo (ej: SLA, salud).",
+        "SLA": "Service Level Agreement. Porcentaje de disponibilidad/servicio que prometes que estará funcionando (ej. 99,9%).",
+        "Budget": "El dinero disponible para gastar en herramientas, mejoras, etc.",
+        "Presupuesto": "El dinero disponible para gastar en herramientas, mejoras, etc.",
+        "OpEx": "Operating Expenditure. Gasto operativo mensual o periódico. No es una compra única: se paga cada mes.",
+        "Quarter": "Cada tres meses (un trimestre) recibes una cantidad de presupuesto adicional.",
+        "Asset": "Activo. Cada elemento de la infraestructura que estás protegiendo: servidor, base de datos, aplicación, etc.",
+        "Node": "Un activo concreto en el mapa (cada cuadrito).",
+        "DB": "DataBase. Base de datos: sistema que guarda información estructurada.",
+        "WEB": "Servidor o servicio web que atiende peticiones desde un navegador o internet.",
+        "API": "Application Programming Interface. Punto de entrada para que otros programas se comuniquen con tu sistema.",
+        "APP": "Aplicación (normalmente de negocio) que usa los usuarios o otros sistemas.",
+        "AUTH": "Authentication. Servicio que gestiona inicio de sesión y validación de usuarios.",
+        "Hardware": "Parte física de los sistemas: servidores, discos, cables, etc.",
+        "Cluster": "Conjunto de discos o servidores que funcionan juntos.",
+        "CPU": "Central Processing Unit. “Cerebro” del servidor, el chip que realiza los cálculos.",
+        "Sano": "(Verde) Servidor funcionando bien, con buena salud.",
+        "Degradado": "(Amarillo) Funciona, pero con problemas o rendimiento reducido.",
+        "Legacy": "(Naranja) Equipo antiguo/obsoleto, con más probabilidad de fallar o ser vulnerable.",
+        "Caido": "(Rojo) No funciona: está fuera de servicio.",
+        "Segmentado": "El nodo está aislado o protegido en su propia “zona de red” para evitar que un problema se propague.",
+        "Glitch": "Fallo extraño o inesperado, normalmente pequeño pero molesto (una bajada de salud aleatoria).",
+        "Patch": "Aplicar actualizaciones de software para corregir fallos o vulnerabilidades.",
+        "Refresh": "Renovar hardware o software de un servidor (lo dejas como nuevo).",
+        "Segment": "Separar la red en zonas para limitar el movimiento de ataques o fallos.",
+        "Reboot": "Apagar y encender de nuevo el servidor para recuperarlo de un fallo.",
+        "Redundancia": "HA (High Availability). Tener sistemas duplicados o de respaldo, de forma que si uno falla, otro sigue dando servicio.",
+        "Backup": "Copias de seguridad que se hacen muy frecuentemente, casi en tiempo real.",
+        "Intel": "Inteligencia de amenazas: información sobre ataques y actores maliciosos para anticiparse a ellos.",
+        "Training": "Formación a usuarios o al equipo para que no caigan en phishing, malware, etc.",
+        "Threat": "Amenaza. Cualquier evento o ataque que pueda dañar sistemas o datos.",
+        "DDoS": "Distributed Denial of Service. Ataque que envía muchísimo tráfico para saturar un servicio.",
+        "Traffic": "Ataques que vienen por la red, usando mucho volumen o peticiones maliciosas.",
+        "SQLi": "Inyección SQL. Tipo de ataque donde se envían comandos maliciosos a una base de datos.",
+        "Malware": "Programa malicioso que hace daño, roba datos o cifra información.",
+        "Ransomware": "Tipo de malware que cifra los datos y pide un rescate (dinero) para recuperarlos.",
+        "Phishing": "Correos o mensajes falsos que intentan engañar al usuario.",
+        "Virus": "Código que se propaga entre equipos, infectándolos.",
+        "Physical": "Fallos físicos: por ejemplo, rotura de discos, incendio, corte eléctrico, etc.",
+        "Postura": "Nivel de rigidez de las defensas (Goma vs Tiza).",
+        "GOMA": "(Flexible): menos controles, menos desgaste, pero más riesgo de virus.",
+        "TIZA": "(Rígido): muchos controles, más desgaste de CPU, pero mejor protección WAF.",
+        "WAF": "Web Application Firewall. Cortafuegos específico para aplicaciones web.",
+        "Logs": "Registro de eventos, avisos e incidentes que han ocurrido.",
+        "Turno": "Cerrar el día actual, aplicar desgaste, amenazas, gastos y pasar al día siguiente."
+    };
+
+    window.showDef = function(key) {
+        const def = GLOSSARY[key] || GLOSSARY[Object.keys(GLOSSARY).find(k => k.toUpperCase() === key.toUpperCase())];
+        if(def) {
+            showModal(key.toUpperCase(), `<p style="font-size:1.1rem; line-height:1.6">${def}</p>`, "ENTENDIDO");
+        }
+    };
+
+    function formatText(text) {
+        const keys = Object.keys(GLOSSARY).sort((a,b) => b.length - a.length);
+        let formatted = text;
+        
+        keys.forEach(key => {
+            const regex = new RegExp(`\\b(${key})\\b`, 'gi');
+            formatted = formatted.replace(regex, `<span class="def-link" onclick="showDef('$1')">$1</span>`);
+        });
+        return formatted;
+    }
+
+    const Config = {
+        totalDays: 365,
+        budget: 120000,
+        quarterBudget: 30000,
+        assets: 40,
+        decayBase: 0.3,
+        storageKey: 'ciso_campaign_save_v1'
+    };
+
+    const THREAT_TYPES = [
+        {id:'DDoS', type:'TRAFFIC', name:'Ataque DDoS Volumétrico', desc:'Saturación masiva de red', hint:'Aumenta Postura a TIZA'},
+        {id:'SQLi', type:'TRAFFIC', name:'Inyección SQL Masiva', desc:'Ataque a DB web', hint:'Aumenta Postura a TIZA'},
+        {id:'Malware', type:'VIRUS', name:'Ransomware Lateral', desc:'Cifrado interno', hint:'SEGMENTA nodos o usa TIZA'},
+        {id:'Phishing', type:'VIRUS', name:'Campaña de Phishing', desc:'Entrada por email', hint:'Asegura parches y Segmentación'},
+        {id:'Hardware', type:'PHYSICAL', name:'Fallo en Cluster de Discos', desc:'Colapso físico', hint:'Renueva equipos LEGACY'}
+    ];
+
+    let Game = {
+        day: 1,
+        money: Config.budget,
+        sla: 100,
+        health: 100,
+        rigidity: 0.5,
+        selectedTool: null,
+        upgrades: { 
+            redundancy: { active: false, monthly: 2000, name: 'Redundancia' },
+            backup: { active: false, monthly: 1000, name: 'Backup' },
+            intel: { active: false, monthly: 1000, name: 'Threat Intel' },
+            training: { active: false, monthly: 500, name: 'Formación' }
+        },
+        assets: [],
+        logs: [],
+        dayEvents: [],
+        nextDayThreats: [], 
+        isPaused: false
+    };
+
+    function saveGame() {
+        try {
+            localStorage.setItem(Config.storageKey, JSON.stringify(Game));
+        } catch(e) { console.error("Save failed", e); }
+    }
+
+    function loadGame() {
+        const save = localStorage.getItem(Config.storageKey);
+        if(save) {
+            try {
+                Game = { ...Game, ...JSON.parse(save) };
+                return true;
+            } catch(e) { return false; }
+        }
+        return false;
+    }
+
+    window.requestReset = function() {
+        showModal("REINICIO DE EMERGENCIA", 
+            `<div style="text-align:center">
+                <p style="color:var(--status-red); font-weight:bold; font-size:1.2rem;">¿ESTÁS SEGURO?</p>
+                <p>Esto borrará todo el progreso actual y volverás al Día 1.</p>
+                <div style="margin-top:20px; display:flex; gap:10px; justify-content:center;">
+                    <button class="btn-action" style="background:var(--status-red); color:white; border-color:var(--status-red);" onclick="confirmReset()">CONFIRMAR</button>
+                    <button class="btn-action" onclick="closeModal()">CANCELAR</button>
+                </div>
+             </div>`,
+             null 
+        );
+    };
+
+    window.confirmReset = function() {
+        localStorage.removeItem(Config.storageKey);
+        location.reload();
+    };
+
+    function init() {
+        if(loadGame()) {
+            renderGrid();
+            initCharts();
+            updateUI();
+            updatePolicyLabel();
+        } else {
+            for(let i=0; i<Config.assets; i++) {
+                Game.assets.push({
+                    id: i,
+                    type: ['DB','WEB','API','APP','AUTH'][Math.floor(Math.random()*5)],
+                    health: 100,
+                    isDown: false,
+                    isSegmented: false
+                });
+            }
+            generateForecast();
+            renderGrid();
+            initCharts();
+            updateUI();
+            updatePolicyLabel(); 
+            showWelcome();
+        }
+        
+        window.addEventListener('keydown', (e) => {
+            if(e.key === 'm') { Game.money += 10000; updateUI(); saveGame(); }
+        });
+    }
+
+    function showWelcome() {
+        const content = formatText(`
+            <p style="font-size:1.1rem; color:var(--accent);"><strong>Tienes 365 días para mantener esta infraestructura.</strong></p>
+            <div style="background:rgba(255,255,255,0.05); padding:15px; border-radius:5px; margin:15px 0;">
+                <p><i class="fa-solid fa-triangle-exclamation" style="color:var(--status-yellow)"></i> <strong>OBJETIVO:</strong> Ejercicio de gestión de crisis y toma de decisiones bajo presión (Budget limitado).</p>
+            </div>
+            <ul style="line-height:1.6;">
+                <li><strong style="color:var(--status-orange)">NUEVO:</strong> Inversiones con OpEx mensual. Cuidado con el flujo de caja.</li>
+                <li><strong style="color:var(--status-red)">ALERTA:</strong> Glitch aleatorio en Hardware detectado.</li>
+            </ul>
+        `);
+        showModal("BIENVENIDO, CISO", content, "ASUMIR EL MANDO");
+    }
+
+    window.nextTurn = function() {
+        if(Game.isPaused) return;
+        Game.dayEvents = [];
+        
+        let stressFactor = 1 + (Game.rigidity * 0.8);
+        let totalHealth = 0;
+        
+        Game.assets.forEach(a => {
+            if(!a.isDown) {
+                let decay = (Math.random() * Config.decayBase * 1.5) * stressFactor;
+                if(a.isSegmented) decay *= 0.9; 
+                if(Math.random() < 0.01) {
+                    let glitchDmg = Math.floor(Math.random() * 20) + 10;
+                    decay += glitchDmg;
+                    Game.dayEvents.push({type:'warn', msg: `Glitch en Nodo ${a.id}: -${glitchDmg}% Salud.`});
+                }
+                a.health = Math.max(0, a.health - decay);
+            }
+            totalHealth += a.health;
+        });
+        Game.health = totalHealth / Config.assets;
+
+        if(Game.day % 30 === 0) {
+            let opex = 0;
+            let items = [];
+            for(const [key, val] of Object.entries(Game.upgrades)) {
+                if(val.active) { opex += val.monthly; items.push(val.name); }
+            }
+            if(opex > 0) {
+                Game.money -= opex;
+                Game.dayEvents.push({type:'info', msg: `Pago OpEx Mensual: -${opex}`});
+            }
+        }
+
+        if (Game.day > 1 && Game.nextDayThreats.length > 0) {
+            Game.nextDayThreats.forEach(threat => {
+                if(Math.random() < 0.85) triggerEvent(threat);
+                else Game.dayEvents.push({type:'info', msg: `Intel: La amenaza "${threat.name}" no se materializó.`});
+            });
+        }
+
+        let risk = (100 - Game.health)/100;
+        let baseChaosChance = 0.2 + (risk * 0.4);
+        if(Game.upgrades.intel.active) baseChaosChance *= 0.5;
+
+        if(Game.day > 1 && Math.random() < baseChaosChance) {
+             let randomThreat = THREAT_TYPES[Math.floor(Math.random() * THREAT_TYPES.length)];
+             triggerEvent(randomThreat);
+        }
+
+        if(Game.day % 90 === 0 && Game.day < 360) {
+            Game.money += Config.quarterBudget;
+            Game.dayEvents.push({type:'success', msg: `Presupuesto Trimestral: +${Config.quarterBudget}`});
+        }
+        if (Game.sla > 90 && Math.random() < 0.15) {
+             Game.money += 10000;
+             Game.dayEvents.push({type:'success', msg: `Bono de Rendimiento (SLA > 90%): +10k`});
+        }
+
+        generateForecast();
+        updateCharts();
+        renderGrid(); 
+        showDailySummary();
+        log(`Fin Día ${Game.day}. Salud: ${Math.floor(Game.health)}%.`, 'info');
+
+        Game.day++;
+        updateUI();
+        saveGame();
+        checkEndGame();
+    };
+
+    function generateForecast() {
+        Game.nextDayThreats = [];
+        let count = Math.random() > 0.6 ? 2 : 1;
+        for(let i=0; i<count; i++) {
+            let t = THREAT_TYPES[Math.floor(Math.random() * THREAT_TYPES.length)];
+            if(!Game.nextDayThreats.includes(t)) Game.nextDayThreats.push(t);
+        }
+    }
+
+    function triggerEvent(threat) {
+        if(threat.type === 'TRAFFIC') {
+            if(Math.random() < Game.rigidity) {
+                Game.dayEvents.push({type:'success', msg: `[DEFENSA] ${threat.name} bloqueado por WAF.`});
+                log(`${threat.name} bloqueado.`, 'success');
+            } else {
+                Game.dayEvents.push({type:'fail', msg: `[INCIDENTE] ${threat.name} penetró la red.`});
+                log(`${threat.name} exitoso.`, 'crit');
+                Game.sla -= 0.8;
+                hitNodes(3, 15);
+            }
+        } 
+        else if(threat.type === 'VIRUS') {
+            let target = Game.assets[Math.floor(Math.random()*Game.assets.length)];
+            let defenseScore = (target.health/100) + (Game.rigidity * 0.5) + (target.isSegmented ? 1.0 : 0);
+            
+            if(defenseScore > 1.2) { 
+                Game.dayEvents.push({type:'success', msg: `[DEFENSA] ${threat.name} contenido en nodo ${target.id}.`});
+                log(`${threat.name} detenido.`, 'success');
+            } else {
+                let spread = Math.ceil((1-Game.rigidity)*5) + 1;
+                if(Game.upgrades.training.active) spread = Math.ceil(spread / 2);
+                Game.dayEvents.push({type:'crit', msg: `[INFECCIÓN] ${threat.name} afectó a ${spread} equipos.`});
+                log(`${threat.name}: ${spread} infectados.`, 'crit');
+                hitNodes(spread, 40);
+                Game.sla -= (spread * 0.3);
+            }
+        }
+        else if(threat.type === 'PHYSICAL') {
+            let legacy = Game.assets.filter(a => a.health < 40 && !a.isDown);
+            if(legacy.length > 0) {
+                if(Game.upgrades.redundancy.active) {
+                    Game.dayEvents.push({type:'success', msg: `[HA] ${threat.name} evitado por Redundancia.`});
+                } else {
+                    let victim = legacy[Math.floor(Math.random()*legacy.length)];
+                    victim.isDown = true;
+                    victim.health = 0;
+                    Game.dayEvents.push({type:'crit', msg: `[FALLO] ${threat.name} destruyó nodo ${victim.id}.`});
+                    log(`Nodo ${victim.id} murió.`, 'crit');
+                    Game.sla -= 2.5;
+                }
+            } else {
+                Game.dayEvents.push({type:'info', msg: `[HARDWARE] Riesgo de ${threat.name}, sin equipos obsoletos.`});
+            }
+        }
+    }
+
+    function hitNodes(count, dmg) {
+        let targets = Game.assets.filter(a => !a.isDown).sort(()=>Math.random()-0.5).slice(0, count);
+        targets.forEach(a => {
+            a.health = Math.max(0, a.health - dmg);
+            if(a.health === 0) a.isDown = true;
+        });
+    }
+
+    window.selectTool = function(toolName) {
+        if(Game.selectedTool === toolName) Game.selectedTool = null;
+        else Game.selectedTool = toolName;
+        updateUI();
+    };
+
+    window.handleNodeClick = function(id) {
+        let asset = Game.assets[id];
+        let tool = Game.selectedTool;
+
+        if(!tool) {
+            let body = `<div style="display:flex; gap:15px; align-items:center;">
+                    <i class="fa-solid fa-server fa-2x"></i>
+                    <div>
+                        <p><strong>Salud:</strong> ${Math.floor(asset.health)}%</p>
+                        <p><strong>Estado:</strong> ${asset.isDown ? '<span style="color:var(--status-red)">CAÍDO</span>' : (asset.health < 40 ? '<span style="color:var(--status-orange)">LEGACY</span>' : (asset.health<80?'Degradado':'Sano'))}</p>
+                        <p><strong>Segmentado:</strong> ${asset.isSegmented ? '<span style="color:var(--accent)">SÍ</span>' : 'NO'}</p>
+                    </div>
+                 </div>`;
+            showModal(`NODO ${asset.id} [${asset.type}]`, formatText(body), "CERRAR");
+            return;
+        }
+
+        let cost = 0;
+        let msg = "";
+        let success = false;
+        let type = 'info';
+
+        if(tool === 'patch') {
+            cost = 100;
+            if(asset.isDown) msg = "Error: Nodo caído.";
+            else if(asset.health < 40) msg = "Error: Nodo Legacy. Requiere 'Renovar'.";
+            else {
+                asset.health = Math.min(100, asset.health + 40);
+                msg = `Nodo ${id} parcheado.`;
+                success = true;
+                type = 'success';
+            }
+        }
+        else if(tool === 'refresh') {
+            cost = 1000;
+            if(asset.isDown) msg = "Error: Nodo caído.";
+            else {
+                asset.health = 100;
+                msg = `Hardware Nodo ${id} renovado.`;
+                success = true;
+                type = 'success';
+            }
+        }
+        else if(tool === 'segment') {
+            cost = 300;
+            if(asset.isSegmented) msg = "Ya está segmentado.";
+            else {
+                asset.isSegmented = true;
+                msg = `Nodo ${id} aislado.`;
+                success = true;
+            }
+        }
+        else if(tool === 'reboot') {
+            cost = 200;
+            if(!asset.isDown) msg = "Error: Nodo operativo.";
+            else {
+                asset.isDown = false;
+                asset.health = 50; 
+                msg = `Nodo ${id} reiniciado.`;
+                success = true;
+                type = 'warn';
+            }
+        }
+
+        if(success) {
+            if(Game.money >= cost) {
+                Game.money -= cost;
+                log(msg, type);
+                renderGrid();
+                updateUI();
+                saveGame();
+            } else {
+                alert("Fondos insuficientes.");
+            }
+        } else {
+            alert(msg);
+        }
+    };
+
+    window.buyUpgrade = function(type) {
+        let costs = { redundancy: 15000, backup: 8000, intel: 5000, training: 3000 };
+        let cost = costs[type];
+        
+        if(Game.money >= cost && !Game.upgrades[type].active) {
+            Game.money -= cost;
+            Game.upgrades[type].active = true;
+            updateUI();
+            log(`Adquirido: ${Game.upgrades[type].name}.`, 'success');
+            saveGame();
+        } else if (Game.money < cost) {
+            alert("Fondos insuficientes.");
+        }
+    };
+
+    window.updatePolicyLabel = function() {
+        let val = document.getElementById('policy-slider').value;
+        Game.rigidity = val/100;
+        let desc = document.getElementById('policy-explanation');
+        let text = "";
+        if(val < 30) {
+            text = `<strong>POSTURA: GOMA (Flexible)</strong>
+                <ul style="margin:5px 0 0 20px; padding:0; color:var(--text-muted);">
+                    <li><span style="color:var(--status-green)">Bajo desgaste de CPU</span> (Ahorra hardware).</li>
+                    <li><span style="color:var(--status-red)">WAF Permisivo</span> (Entran ataques Web/DDoS).</li>
+                    <li><span style="color:var(--status-red)">Propagación Viral Alta</span> (Riesgo crítico).</li>
+                </ul>`;
+            desc.style.borderLeftColor = "var(--status-yellow)";
+        } else if (val > 70) {
+            text = `<strong>POSTURA: TIZA (Rígido)</strong>
+                <ul style="margin:5px 0 0 20px; padding:0; color:var(--text-muted);">
+                    <li><span style="color:var(--status-green)">WAF Estricto</span> (Bloquea ataques Web).</li>
+                    <li><span style="color:var(--status-green)">Contención de Virus</span> (Segmentación lógica).</li>
+                    <li><span style="color:var(--status-red)">Alto desgaste de CPU</span> (Agentes pesados).</li>
+                </ul>`;
+            desc.style.borderLeftColor = "var(--text-main)";
+        } else {
+            text = `<strong>POSTURA: EQUILIBRADO</strong><br>Balance moderado entre rendimiento y seguridad. Riesgo estándar en todos los vectores.`;
+            desc.style.borderLeftColor = "var(--accent)";
+        }
+        desc.innerHTML = formatText(text);
+    };
+
+    function renderGrid() {
+        const c = document.getElementById('grid-container');
+        c.innerHTML = '';
+        Game.assets.forEach(a => {
+            let d = document.createElement('div');
+            d.className = 'node-cell';
+            if(a.isDown) d.classList.add('node-red');
+            else if(a.health < 40) d.classList.add('node-orange');
+            else if(a.health < 80) d.classList.add('node-yellow');
+            else d.classList.add('node-green');
+            
+            if(a.isSegmented) d.classList.add('node-segmented');
+
+            d.onclick = () => handleNodeClick(a.id);
+            
+            let icon = 'server';
+            if(a.type=='DB') icon='database';
+            if(a.type=='WEB') icon='globe';
+            
+            d.innerHTML = `<i class="fa-solid fa-${icon}"></i>
+                <div class="node-health-bar"><div class="node-health-fill" style="width:${a.health}%; background:${a.health<40?'var(--status-red)':'var(--status-green)'}"></div></div>`;
+            c.appendChild(d);
+        });
+    }
+
+    function updateUI() {
+        document.getElementById('kpi-budget').innerText = (Game.money/1000).toFixed(1) + 'k';
+        document.getElementById('kpi-sla').innerText = Game.sla.toFixed(1) + '%';
+        document.getElementById('kpi-health').innerText = Math.floor(Game.health) + '%';
+        document.getElementById('kpi-day').innerText = Game.day + '/365';
+        
+        document.getElementById('policy-slider').value = Game.rigidity * 100;
+
+        ['patch','refresh','segment','reboot'].forEach(t => {
+            let btn = document.getElementById('tool-'+t);
+            if(Game.selectedTool === t) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+
+        for(const [key, val] of Object.entries(Game.upgrades)) {
+            let btn = document.getElementById('btn-'+key);
+            if(val.active) {
+                btn.disabled = true;
+                btn.querySelector('.invest-meta').innerText = "ACTIVO (Costo Mensual)";
+                btn.querySelector('.invest-cost').innerHTML = '<i class="fa-solid fa-check"></i>';
+            }
+        }
+    }
+
+    function showDailySummary() {
+        let eventsHtml = Game.dayEvents.length > 0 ? 
+            Game.dayEvents.map(e => `<li style="color:var(--status-${e.type==='crit'||e.type==='fail'?'red':(e.type==='success'?'green':'blue')})">${formatText(e.msg)}</li>`).join('') :
+            "<li>Sin incidentes significativos.</li>";
+
+        let forecastHtml = "";
+        if(Game.nextDayThreats.length > 0) {
+            forecastHtml = Game.nextDayThreats.map(t => `
+                <div class="forecast-item">
+                    <i class="fa-solid fa-triangle-exclamation forecast-icon"></i>
+                    <div>
+                        <div style="font-weight:bold; color:var(--text-main)">${formatText(t.name)}</div>
+                        <div class="forecast-tip">Consejo: ${formatText(t.hint)}</div>
+                    </div>
+                </div>
+            `).join('');
+        } else {
+            forecastHtml = "<div>No se detectan amenazas inminentes para mañana.</div>";
+        }
+
+        let html = `
+            <div class="report-grid">
+                <div class="report-card" style="border-color:var(--accent)">
+                    <small>SLA ACUMULADO</small>
+                    <div class="report-val">${Game.sla.toFixed(2)}%</div>
+                </div>
+                <div class="report-card" style="border-color:${Game.health<60?'var(--status-red)':'var(--status-green)'}">
+                    <small>SALUD MEDIA</small>
+                    <div class="report-val">${Math.floor(Game.health)}%</div>
+                </div>
+            </div>
+            <h3 style="border-bottom:1px solid var(--border); padding-bottom:5px;">Día ${Game.day}</h3>
+            <ul style="padding-left:20px; font-size:0.9rem; margin-bottom:20px;">
+                ${eventsHtml}
+            </ul>
+            <div class="forecast-box">
+                <h3 style="margin:0 0 10px 0; color:var(--status-orange); font-size:1rem;"><i class="fa-solid fa-radar"></i> INTELIGENCIA (MAÑANA)</h3>
+                ${forecastHtml}
+            </div>
+        `;
+        showModal("FIN DEL TURNO", html, "CONTINUAR OPERACIONES");
+    }
+
+    function checkEndGame() {
+        if(Game.day >= Config.totalDays) {
+            showModal("VICTORIA", "¡Has sobrevivido al año fiscal!", "REINICIAR");
+            localStorage.removeItem(Config.storageKey);
+            window.closeModal = ()=>location.reload();
+        }
+        if(Game.sla < 90) {
+            showModal("GAME OVER", "SLA Crítico (<90%). Despido inmediato.", "REINTENTAR");
+            localStorage.removeItem(Config.storageKey);
+            window.closeModal = ()=>location.reload();
+        }
+    }
+
+    function log(msg, type) {
+        let d = document.createElement('div');
+        d.className = `log-item`;
+        let colorClass = `log-${type}`;
+        d.innerHTML = `<div class="log-day">D${Game.day}</div><div class="log-msg ${colorClass}">${formatText(msg)}</div>`;
+        document.getElementById('log-container').prepend(d);
+    }
+    
+    let trafficChart, entropyChart;
+    function initCharts() {
+        const commonOptions = {
+            responsive: true, 
+            maintainAspectRatio: false, 
+            plugins: { legend: { display: true, labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 10 } } }
+        };
+
+        trafficChart = new Chart(document.getElementById('trafficChart'), {
+            type:'line', 
+            data:{labels:[], datasets:[{label:'SLA (%)', data:[], borderColor:'#10b981', tension:0.1, pointRadius: 0}]},
+            options:{...commonOptions, scales:{y:{suggestedMin:90, grid: { color: '#334155' }}, x: { display: false }}}
+        });
+        
+        entropyChart = new Chart(document.getElementById('entropyChart'), {
+            type:'line', 
+            data:{labels:[], datasets:[{label:'Salud Global (%)', data:[], borderColor:'#3b82f6', tension:0.1, pointRadius: 0}]},
+            options:{...commonOptions, scales:{y:{min:0, max:100, grid: { color: '#334155' }}, x: { display: false }}}
+        });
+    }
+
+    function updateCharts() {
+        trafficChart.data.labels.push(Game.day);
+        trafficChart.data.datasets[0].data.push(Game.sla);
+        entropyChart.data.labels.push(Game.day);
+        entropyChart.data.datasets[0].data.push(Game.health);
+        if(trafficChart.data.labels.length > 30) {
+            trafficChart.data.labels.shift(); trafficChart.data.datasets[0].data.shift();
+            entropyChart.data.labels.shift(); entropyChart.data.datasets[0].data.shift();
+        }
+        trafficChart.update(); entropyChart.update();
+    }
+
+    window.toggleTheme = function() {
+        const themes = ['dark', 'solarized', 'eclipse'];
+        let current = document.body.getAttribute('data-theme') || 'dark';
+        let next = themes[(themes.indexOf(current) + 1) % themes.length];
+        document.body.setAttribute('data-theme', next);
+    };
+
+    window.showGlossary = function() {
+        const helpText = formatText(`
+            <p><strong>OpEx:</strong> Las inversiones globales consumen dinero CADA MES.</p>
+            <p><strong>Glitches:</strong> Los servidores sufren fallos aleatorios.</p>
+            <p><strong>Herramientas:</strong> Selecciona en la izquierda, aplica en el mapa.</p>
+            <hr>
+            <p style="font-size:0.8em">Haz clic en cualquier término subrayado para ver su definición.</p>
+        `);
+        showModal("AYUDA RÁPIDA", helpText, "ENTENDIDO");
+    };
+
+    window.closeModal = function() { document.getElementById('modal-overlay').style.display='none'; Game.isPaused=false; };
+    
+    window.showModal = function(t, b, btn) {
+        Game.isPaused = true;
+        document.getElementById('modal-title').innerText = t;
+        document.getElementById('modal-body').innerHTML = b;
+        
+        const footer = document.getElementById('modal-footer');
+        footer.innerHTML = ''; 
+        
+        if (btn === null) {
+            footer.style.display = 'none';
+        } else {
+            footer.style.display = 'flex';
+            let btnText = btn || "CERRAR";
+            footer.innerHTML = `<button class="btn-action" style="width:auto" onclick="closeModal()">${btnText}</button>`;
+        }
+        
+        document.getElementById('modal-overlay').style.display='flex';
+    };
+
+    init();
+})();
+</script>
+</body>
+</html>
